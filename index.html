@@ -58,6 +58,7 @@
   }
   textarea{resize:vertical;line-height:1.6}
   input[type=text]:focus,select:focus,textarea:focus{outline:3px solid var(--yellow);outline-offset:1px}
+  input::placeholder,textarea::placeholder{opacity:.2}
   .btn{font:inherit;font-weight:900;border:2px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);padding:.55rem 1.1rem;cursor:pointer;min-height:2.75rem}
   .btn:active{transform:translateY(2px)}
   .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
@@ -194,7 +195,7 @@
 
   <footer class="arena">
     <p>テレみゲームアリーナ｜<a href="https://teremivt.github.io/" target="_blank" rel="noopener noreferrer">https://teremivt.github.io/</a></p>
-    <p class="small dim" style="font-weight:700;margin-top:.3rem">最終更新：12月30日 9:54</p>
+    <p class="small dim" style="font-weight:700;margin-top:.3rem">最終更新：12月30日 10:37</p>
   </footer>
 </main>
 
@@ -342,7 +343,7 @@
 
   <footer class="arena">
     <p>テレみゲームアリーナ｜<a href="https://teremivt.github.io/" target="_blank" rel="noopener noreferrer">https://teremivt.github.io/</a></p>
-    <p class="small dim" style="font-weight:700;margin-top:.3rem">最終更新：12月30日 9:54</p>
+    <p class="small dim" style="font-weight:700;margin-top:.3rem">最終更新：12月30日 10:37</p>
   </footer>
 </main>
 
@@ -382,7 +383,7 @@ function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(c){ return
 function rid(){ return Math.random().toString(36).slice(2,10); }
 
 /* ================= 名前ガード =================
-   名前欄は空欄スタート（自動入力・保存は一切しない）。
+   入力した名前は端末に覚えておき、次回開いたとき自動で入っている。
    本名らしく見える表示（漢字の姓＋名の形式）は「テレみ」に置換して表示する。 */
 var FULLNAME_LIKE = /^[一-龥々]{1,4}[\s　][一-龥々]{1,4}$/;
 function guardName(name){
@@ -398,9 +399,17 @@ var BASE = "teremi-bobuziten/v1/" + ROOM;
 var VER = 4;
 /* プレイヤー識別子は端末に保持する：リロード・再入室しても同じIDで
    前の自分の席（名簿・得点）に復帰し、新しいプレイヤーとして増殖しない。
-   ※保持するのは識別子と離脱時刻だけ。名前は保存せず毎回空欄スタート */
+   入力した名前も端末に保持し、次回開いたとき名前欄に自動で入れる */
 var ID_KEY = "teremi-bobuziten-player-id-v1";
 var LEFT_KEY = "teremi-bobuziten-left-at-v1";
+var NAME_KEY = "teremi-bobuziten-name-v1";
+function loadSavedName(){
+  try { return guardName(window.localStorage.getItem(NAME_KEY) || ""); }
+  catch(e){ return ""; }
+}
+function saveName(n){
+  try { if (n) window.localStorage.setItem(NAME_KEY, n); } catch(e){}
+}
 function loadPlayerId(){
   try {
     var v = window.localStorage.getItem(ID_KEY);
@@ -478,7 +487,8 @@ function dedupePlayers(list){
 function sanitizeState(d){
   if (!d || typeof d !== "object") return null;
   var players = [];
-  if (Array.isArray(d.players)) d.players.slice(0,30).forEach(function(p){ var c = sanitizePlayer(p); if (c) players.push(c); });
+  /* プレイヤー数に上限は設けない（何人でも入室できる） */
+  if (Array.isArray(d.players)) d.players.forEach(function(p){ var c = sanitizePlayer(p); if (c) players.push(c); });
   players = dedupePlayers(players);
   var customs = [];
   if (Array.isArray(d.customWords)) d.customWords.slice(0,100).forEach(function(w){
@@ -989,12 +999,15 @@ function renderChecker(){
 }
 
 /* ================= イベント ================= */
+/* 前回入力した名前を名前欄に自動で入れておく */
+(function(){ var sn = loadSavedName(); if (sn) $("in-name").value = sn; })();
 $("btn-join").addEventListener("click", function(){
   var raw = $("in-name").value;
   var name = guardName(raw);
   if (!name){ $("entry-err").textContent = "名前を入れてね"; return; }
   if (name !== raw.trim()) $("in-name").value = name;
   $("entry-err").textContent = "";
+  saveName(name);
   me.name = name; entered = true; joinTs = Date.now();
   $("scr-entry").classList.add("hidden");
   $("scr-game").classList.remove("hidden");
